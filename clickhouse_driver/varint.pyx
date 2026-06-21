@@ -49,12 +49,16 @@ def write_varint(unsigned long long number, buf):
     buf.write(PyBytes_FromStringAndSize(<char *>num_buf, i))
 
 
+cdef unsigned int MAX_VARINT_BYTES = 10
+
+
 def read_varint(f):
     """
     Reads integer of variable length using LEB128.
     """
     cdef unsigned char shift = 0
     cdef unsigned long long i, result = 0
+    cdef unsigned int bytes_read = 0
 
     read_one = f.read_one
 
@@ -62,7 +66,13 @@ def read_varint(f):
         i = read_one()
         result |= (i & 0x7f) << shift
         shift += 7
+        bytes_read += 1
         if i < 0x80:
             break
+        if bytes_read >= MAX_VARINT_BYTES:
+            raise ValueError(
+                'varint is too long, decoded {} bytes without '
+                'termination'.format(bytes_read)
+            )
 
     return result

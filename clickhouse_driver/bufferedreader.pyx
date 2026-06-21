@@ -73,6 +73,7 @@ cdef class BufferedReader(object):
         # String length vars
         cdef unsigned long long size, shift, bytes_read
         cdef unsigned long long b
+        cdef unsigned int varint_bytes
 
         # String for decode vars.
         cdef char *c_string = NULL
@@ -89,6 +90,7 @@ cdef class BufferedReader(object):
 
         for i in range(n_items):
             shift = size = 0
+            varint_bytes = 0
 
             # Read string size
             while True:
@@ -102,10 +104,18 @@ cdef class BufferedReader(object):
                 self.position += 1
 
                 size |= (b & 0x7f) << shift
+                varint_bytes += 1
                 if b < 0x80:
                     break
 
                 shift += 7
+                if varint_bytes >= 10:
+                    if c_string:
+                        PyMem_Free(c_string)
+                    raise ValueError(
+                        'varint is too long, decoded {} bytes without '
+                        'termination'.format(varint_bytes)
+                    )
 
             right = self.position + size
 
